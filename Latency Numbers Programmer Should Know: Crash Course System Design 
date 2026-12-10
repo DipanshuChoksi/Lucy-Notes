@@ -1,19 +1,122 @@
-{
-  "title": "System Design Latency Benchmarks",
-  "executive-summary": {
-    "title": "Executive Summary",
-    "content": "- Developing an intuition for relative orders of magnitude of latency is more crucial than precise numbers.\n- Latency figures evolve with technology, but some, like intercontinental network latency, are physics-bound.\n- CPU register access is sub-nanosecond.\n- CPU cache L1/L2 access is in the 1-10 ns range.\n- CPU cache L3 access is in the 10-100 ns range.\n- Main memory access on modern CPUs is hundreds of times slower than register access, in the 10-100 ns range.\n- A simple Linux syscall takes hundreds of nanoseconds.\n- MD5 64-bit encoding is ~200 ns.\n- Linux thread context switches are a few microseconds, potentially longer with cache misses.\n- Copying 64KB in memory is a few microseconds.\n- Nginx processing a typical HTTP request is ~50 microseconds.\n- Reading 1MB sequentially from main memory is ~15 microseconds.\n- SSD read latency for 8KB is ~100 microseconds.\n- SSD write latency for 8KB is ~10x slower than read, near 1ms.\n- Cloud inter-region network round trip is a few hundred microseconds (updated for the 2020s).\n- Typical Memcached operation is ~1ms (client-side, includes network RTT).\n- HDD seek time is ~5ms.\n- Network RTT between US East Coast and West Coast/Europe is 10-100ms.\n- Bcrypt password hashing takes ~300ms.\n- TLS handshake is ~250-500ms.\n- Network RTT between US West Coast and Singapore is in the 100-1000ms range.\n- Reading 1GB sequentially from SSD is in the 100-1000ms range.\n- Transferring 1GB over a network within the same cloud region takes ~10 seconds."
-  },
-  "detailed-notes": {
-    "title": "Detailed Notes",
-    "content": "### Understanding Time Units\n- Nanosecond (ns): One billionth of a second.\n- Microsecond (µs): One millionth of a second.\n- Millisecond (ms): One thousandth of a second.\n\n### Sub-Nanosecond Range\n- CPU Register Access: Less than 1 ns. Extremely fast but limited in number.\n- Modern CPU Clock Cycle: Less than 1 ns.\n\n### 1 to 10 Nanosecond Range\n- CPU Cache L1 and L2 Access: 1-10 ns.\n- Expensive CPU Operations: Some operations, like mispredicted branch penalties (up to 20 CPU cycles), fall into this range.\n\n### 10 to 100 Nanosecond Range\n- CPU Cache L3 Access: Typically at the faster end of this range.\n- Main Memory Access (Modern CPU): At the slower end of this range (hundreds of times slower than register access).\n\n### 100 Nanoseconds to 1 Microsecond (1 µs) Range\n- System Call Cost (Linux): Several hundred nanoseconds for a simple syscall (kernel transition cost, not execution cost).\n- MD5 64-bit Encoding: Approximately 200 ns.\n\n### 1 to 10 Microsecond Range\n- Linux Thread Context Switch: Minimum of a few microseconds in best-case scenarios. Can be significantly longer if new data pages need to be fetched from memory.\n- Copying 64KB in Memory: Takes a few microseconds.\n\n### 10 to 100 Microsecond Range\n- Nginx HTTP Request Processing: Around 50 µs for a typical request.\n- Reading 1MB Sequentially from Main Memory: Approximately 15 µs.\n- SSD Read Latency (8KB page): Around 100 µs.\n\n### 100 Microseconds to 1 Millisecond (1 ms) Range\n- SSD Write Latency (8KB page): Approximately 10x slower than reads, nearing 1 ms.\n- Cloud Inter-Region Network Round Trip: A few hundred microseconds. This figure has improved in the 2020s, with some instances below 100 µs.\n- Memcached Operation (Client-side): Around 1 ms, including network RTT.\n\n### 1 to 10 Millisecond Range\n- Cloud Inter-Region Network Round Trip (modern): Falls in this range.\n- HDD Seek Time: Around 5 ms, due to mechanical arm movement.\n\n### 10 to 100 Millisecond Range\n- Network RTT (US East Coast to West Coast or Europe): 10-100 ms.\n- Reading 1GB Sequentially from Main Memory: Falls within this range.\n\n### 100 Millisecond to 1 Second (1000 ms) Range\n- Bcrypt Password Hashing: ~300 ms per password, designed to be slow for brute-force resistance.\n- TLS Handshake: Typically 250-500 ms, dependent on network distance and multiple RTTs.\n- Network RTT (US West Coast to Singapore): Falls within this range.\n- Reading 1GB Sequentially from SSD: Falls within this range.\n\n### Greater Than 1 Second Range\n- Transferring 1GB over Network (Same Cloud Region): Approximately 10 seconds."
-  },
-  "key-engineering-insights": {
-    "title": "Key Engineering Insights",
-    "content": "- The hierarchy of memory (registers, caches, main memory) represents vast orders of magnitude in latency.\n- Network latency is significantly higher than memory access latency and is often constrained by physical distance and the speed of light.\n- Technological advancements have dramatically reduced latencies for local operations (CPU, memory, SSDs) but have had less impact on long-distance network latencies.\n- System calls introduce non-trivial overhead, requiring a mode switch to the kernel and back.\n- Operations that seem instantaneous to users (like database queries or API calls) involve multiple layers of latency, including network RTT, server processing, and disk I/O.\n- Latency figures are not static; they evolve with hardware improvements (e.g., faster SSDs, better network interconnects in data centers) and software optimizations (e.g., Nginx efficiency).\n- Understanding these latency differences is critical for designing scalable and performant distributed systems. For instance, choosing between in-memory caching (Memcached) and disk-based storage (HDD/SSD) has profound performance implications.\n- The cost of an operation often involves more than just the core computation; it includes data movement, context switching, and communication overhead.\n- Security measures like TLS handshakes and slow hashing algorithms (bcrypt) deliberately introduce latency to enhance security, creating a tradeoff between performance and security.\n- Physics is a fundamental limit: intercontinental network latencies are dictated by the speed of light and the physical path taken by the data."
-  },
-  "actionable-takeaways": {
-    "title": "Actionable Takeaways",
-    "content": "- **Develop a mental model of latency:** Regularly compare the latency of different components (CPU registers, cache, RAM, SSD, HDD, network RTT across regions) to inform design decisions.\n- **Prioritize data locality:** Design systems to keep frequently accessed data as close to the CPU as possible (registers, L1/L2 cache).\n- **Leverage caching effectively:** Use in-memory caches (like Memcached) for frequently accessed data to avoid slower disk or network access. Understand that Memcached operations themselves have a latency component due to network RTT.\n- **Optimize for network RTT:** Minimize the number of network round trips required for critical operations, especially in distributed systems. Consider techniques like batching requests or using protocols that reduce overhead.\n- **Distinguish between read and write latencies:** Be aware that SSD write operations are generally slower than reads and can approach millisecond latencies.\n- **Factor in syscall overhead:** Understand that frequent system calls can add up, and explore ways to reduce them if performance is critical.\n- **Choose appropriate storage:** For high-throughput, low-latency read/write operations, SSDs are vastly superior to HDDs. However, for bulk sequential reads/writes of very large data, the gap narrows, but SSDs remain faster.\n- **Set realistic performance expectations:** For operations involving inter-region network communication, expect latencies in the tens or hundreds of milliseconds, and for very large data transfers, expect seconds.\n- **Consider security vs. performance tradeoffs:** Understand that security features like TLS handshakes and bcrypt hashing introduce significant latency. Evaluate if the security benefits justify the performance cost for your specific use case.\n- **Benchmark your own systems:** Use these general figures as a baseline, but conduct your own performance tests to understand the specific latencies in your environment and application stack."
-  }
-}
+# حدس الأداء: فهم وحدات زمن الانتقال في تصميم الأنظمة
+
+## Executive Summary
+*   الهدف الأساسي هو تطوير حدس حول الأوامر النسبية لوحدات زمن الانتقال، وليس الدقة المطلقة.
+*   تتغير بعض أرقام زمن الوصول بشكل كبير مع التكنولوجيا، بينما تظل أخرى ثابتة (مثل زمن انتقال الشبكة عبر القارات).
+*   وحدات الوقت الهامة: نانو ثانية (10^-9)، ميكرو ثانية (10^-6)، ميلي ثانية (10^-3).
+*   أسرع العمليات: الوصول لسجلات المعالج (CPU) أقل من نانو ثانية؛ الوصول لذاكرة الكاش L1/L2 حوالي 1-10 نانو ثانية.
+*   الوصول للذاكرة الرئيسية أبطأ بمئات المرات من سجلات المعالج (10-100 نانو ثانية).
+*   استدعاءات النظام (System Calls) في لينكس تستغرق بضع مئات من النانو ثانية (100-1000 نانو ثانية).
+*   تبديل السياق (Context Switching) لخيوط المعالجة يستغرق بضع ميكرو ثوانٍ (1-10 ميكرو ثانية).
+*   معالجة طلب HTTP بواسطة Nginx تستغرق حوالي 50 ميكرو ثانية.
+*   زمن وصول القراءة في أقراص SSD حوالي 100 ميكرو ثانية (100-1000 ميكرو ثانية).
+*   زمن وصول الكتابة في أقراص SSD أبطأ من القراءة، يقترب من 1 ميلي ثانية (100-1000 ميكرو ثانية).
+*   زمن ذهاب وإياب الشبكة بين مناطق السحابة الحديثة يتراوح بين بضع مئات من الميكرو ثانية إلى بضع ميلي ثانية.
+*   زمن البحث في محركات الأقراص الصلبة (HDD) حوالي 5 ميلي ثانية (1-10 ميلي ثانية).
+*   زمن ذهاب وإياب الشبكة بين السواحل الأمريكية أو بين أمريكا وأوروبا حوالي 10-100 ميلي ثانية.
+*   تشفير كلمة المرور باستخدام bcrypt يستغرق حوالي 300 ميلي ثانية (100-1000 ميلي ثانية) لجعله غير فعال ضد الهجمات.
+*   مصافحة TLS (TLS Handshake) تستغرق 250-500 ميلي ثانية، وتعتمد على المسافة.
+*   نقل 1 جيجابايت عبر الشبكة داخل نفس المنطقة السحابية يمكن أن يستغرق حوالي 10 ثوانٍ (أكثر من ثانية).
+
+## Detailed Notes
+### مقدمة: أهمية حدس الأداء
+
+*   الهدف هو تطوير حدس حول الأوامر النسبية لوحدات زمن الانتقال (latency)، وليس الحفظ الدقيق للأرقام.
+*   هذا الحدس مفيد للغاية في تصميم الأنظمة.
+*   الأرقام تتغير مع التكنولوجيا (مثل أوقات الوصول للذاكرة)، بينما تظل أخرى ثابتة بسبب قوانين الفيزياء (مثل زمن انتقال الشبكة عبر القارات).
+*   تم تحديث الأرقام لتعكس واقع أوائل العشرينات من القرن الحادي والعشرين، مع التركيز على الفروقات النسبية.
+
+### وحدات قياس الوقت
+
+*   نانو ثانية (ns): جزء من مليار جزء من الثانية (10^-9 ثانية).
+*   ميكرو ثانية (µs): جزء من مليون جزء من الثانية (10^-6 ثانية).
+*   ملي ثانية (ms): جزء من ألف جزء من الثانية (10^-3 ثانية).
+
+### نطاقات زمن الانتقال (مرتبة حسب الحجم)
+
+#### أقل من 1 نانو ثانية
+
+*   **الوصول إلى سجلات المعالج (CPU Registers):** أسرع عملية، ولكن عدد السجلات محدود.
+*   **دورة ساعة المعالج (CPU Clock Cycle):** في نطاق أقل من نانو ثانية للمعالجات الحديثة.
+
+#### 1 إلى 10 نانو ثانية
+
+*   **الوصول إلى ذاكرة الكاش L1 و L2:** أسرع بكثير من الذاكرة الرئيسية.
+*   **عمليات المعالج المكلفة:** مثل عقوبة التنبؤ الخاطئ بالفرع (mispredicted branch penalty)، قد تكلف حوالي 20 دورة ساعة (ضمن هذا النطاق).
+
+#### 10 إلى 100 نانو ثانية
+
+*   **الوصول إلى ذاكرة الكاش L3:** يقع في الطرف السريع من هذا النطاق.
+*   **الوصول إلى الذاكرة الرئيسية (Main Memory):** يقع في الطرف الأبطأ من هذا النطاق (مئات المرات أبطأ من سجلات المعالج).
+
+#### 100 إلى 1000 نانو ثانية (1 ميكرو ثانية)
+
+*   **تكلفة استدعاء النظام (System Call) في لينكس:** استدعاء بسيط يكلف بضع مئات من النانو ثانية (للانتقال إلى النواة والعودة). لا يشمل تكلفة تنفيذ الاستدعاء نفسه.
+*   **تشفير MD5 لـ 64-بت:** يستغرق حوالي 200 نانو ثانية.
+
+#### 1 إلى 10 ميكرو ثانية
+
+*   **تبديل السياق (Context Switching) لخيوط المعالجة في لينكس:** يستغرق بضع ميكرو ثوانٍ على الأقل في السيناريوهات المثلى. يمكن أن يكون أطول إذا تضمن جلب صفحات بيانات من الذاكرة.
+*   **نسخ 64 كيلوبايت من الذاكرة:** يستغرق بضع ميكرو ثوانٍ.
+
+#### 10 إلى 100 ميكرو ثانية
+
+*   **معالجة طلب HTTP نموذجي بواسطة Nginx:** حوالي 50 ميكرو ثانية.
+*   **قراءة 1 ميجابايت متسلسل من الذاكرة الرئيسية:** حوالي 15 ميكرو ثانية.
+*   **زمن وصول القراءة في أقراص SSD (SSD Read Latency):** حوالي 100 ميكرو ثانية لقراءة صفحة 8 كيلوبايت.
+
+#### 100 إلى 1000 ميكرو ثانية (1 ميلي ثانية)
+
+*   **زمن وصول الكتابة في أقراص SSD (SSD Write Latency):** أبطأ بحوالي 10 مرات من القراءة، يقترب من 1 ميلي ثانية لكتابة صفحة.
+*   **ذهب وإياب الشبكة بين مناطق السحابة الحديثة:** بضع مئات من الميكرو ثانية (تم تحديثه، أقرب إلى الطرف السريع، أقل من 100 ميكرو ثانية لبعضها).
+*   **عملية Memcached نموذجية (من جانب العميل):** حوالي 1 ميلي ثانية، تتضمن زمن ذهاب وإياب الشبكة.
+
+#### 1 إلى 10 ميلي ثانية
+
+*   **ذهب وإياب الشبكة بين المناطق في السحابة الحديثة:** يقع في هذا النطاق.
+*   **زمن البحث في محركات الأقراص الصلبة (HDD Seek Time):** حوالي 5 ميلي ثانية (بسبب الحاجة لتحريك الأذرع الميكانيكية).
+
+#### 10 إلى 100 ميلي ثانية
+
+*   **ذهب وإياب الشبكة بين الساحل الشرقي والغربي للولايات المتحدة أو بين شرق أمريكا وأوروبا:** يقع في هذا النطاق.
+*   **قراءة 1 جيجابايت متسلسل من الذاكرة الرئيسية:** تقع ضمن هذا النطاق.
+
+#### 100 إلى 1000 ميلي ثانية (1 ثانية)
+
+*   **تشفير كلمة المرور باستخدام bcrypt:** يستغرق حوالي 300 ميلي ثانية، مما يجعله فعالاً ضد هجمات القوة الغاشمة.
+*   **مصافحة TLS (TLS Handshake):** عادة 250-500 ميلي ثانية، تعتمد على مسافة الشبكة.
+*   **ذهب وإياب الشبكة بين غرب أمريكا وسنغافورة:** يقع في هذا النطاق.
+*   **قراءة 1 جيجابايت متسلسل من قرص SSD:** تقع ضمن هذا النطاق.
+
+#### أكثر من 1 ثانية
+
+*   **نقل 1 جيجابايت عبر الشبكة ضمن نفس المنطقة السحابية:** حوالي 10 ثوانٍ.
+
+## Key Engineering Insights
+*   **الحدس فوق الدقة:** في تصميم الأنظمة، فهم الترتيب النسبي لزمن الانتقال (order of magnitude) أكثر أهمية من معرفة الأرقام الدقيقة. يساعد هذا في اتخاذ قرارات تصميمية سليمة وتجنب اختناقات الأداء غير المتوقعة.
+*   **تطور التكنولوجيا وتأثيرها على زمن الانتقال:** تتغير أوقات الوصول إلى المكونات الداخلية (مثل الذاكرة، الكاش) بشكل كبير مع التقدم التكنولوجي، مما يجعل تحديث هذه الأرقام بانتظام أمرًا ضروريًا.
+*   **قيود الفيزياء:** يظل زمن انتقال الشبكة عبر مسافات طويلة (مثل القارات) ثابتًا نسبيًا، حيث يخضع لسرعة الضوء. هذا يعتبر قيدًا أساسيًا في تصميم الأنظمة الموزعة عالميًا.
+*   **التدرج الهائل في الأداء:** يوجد تفاوت هائل بين أسرع (سجلات المعالج) وأبطأ (نقل بيانات كبير عبر الشبكة) العمليات، غالبًا بفارق عدة مراتب قدرية (orders of magnitude). يجب أخذ هذا التفاوت في الاعتبار عند تصميم مسارات البيانات والعمليات.
+*   **تكلفة العمليات الأساسية:** عمليات مثل استدعاءات النظام (System Calls) وتبديل السياق (Context Switching) لها تكلفة زمنية كبيرة نسبيًا مقارنة بالعمليات الداخلية للمعالج. يجب تقليل تكرارها أو تحسينها قدر الإمكان.
+*   **الاختلاف بين القراءة والكتابة في التخزين:** أقراص SSD تتمتع بزمن وصول للقراءة أسرع بكثير من الكتابة. هذه الخاصية يمكن أن تؤثر على تصميم أنظمة تتطلب عمليات كتابة مكثفة.
+*   **الشبكة كعامل مقيد رئيسي:** في كثير من الحالات، خاصة مع الأنظمة الموزعة، يصبح زمن انتقال الشبكة (بما في ذلك ذهاب وإياب) هو العامل المقيد الرئيسي للأداء، ويتجاوز بكثير سرعات المعالجة والتخزين المحلية.
+*   **استخدام البطء بذكاء:** تقنيات مثل استخدام دوال التجزئة البطيئة (bcrypt) مصممة عمدًا لتكون بطيئة لتعزيز الأمان، مما يوضح كيف يمكن استخدام إدراك زمن الانتقال لتحقيق أهداف أخرى غير السرعة.
+*   **أهمية التحديث المستمر:** الأرقام المقدمة هي لقطة زمنية. يجب على المهندسين البقاء على اطلاع دائم بمتوسطات الأداء الحالية للأجهزة والشبكات التي يستخدمونها.
+
+## Actionable Takeaways
+*   **تدريب الحدس:** خصص وقتًا لمراجعة هذه النطاقات الزمنية بشكل دوري. حاول تقدير زمن العمليات التي تواجهها في مشاريعك بناءً على هذه الأرقام.
+*   **تحسين استخدام الذاكرة:** قم بتصميم هياكل البيانات والخوارزميات لزيادة استخدام ذاكرة الكاش (L1/L2/L3) وتقليل الحاجة للوصول إلى الذاكرة الرئيسية.
+*   **تقليل استدعاءات النظام:** ابحث عن فرص لتجميع استدعاءات النظام أو استخدام تقنيات مثل `io_uring` (في لينكس) لتقليل التكلفة الإجمالية لاستدعاءات النظام.
+*   **تقليل تبديل السياق:** قلل من عدد الخيوط (threads) النشطة، وقم بتجميع المهام المتشابهة لتجنب التبديل المتكرر بين السياقات.
+*   **تحسين عمليات الشبكة:**
+    *   قم بتجميع الطلبات الشبكية حيثما أمكن لتقليل عدد رحلات الذهاب والإياب.
+    *   استخدم تقنيات مثل Keep-Alive لطلبات HTTP.
+    *   فكر في استخدام شبكات توصيل المحتوى (CDN) لتقريب البيانات من المستخدمين.
+    *   عند تصميم الأنظمة الموزعة، ضع في اعتبارك زمن انتقال الشبكة بين المناطق كنقطة تصميم حرجة.
+*   **اختيار التخزين المناسب:**
+    *   استخدم SSDs لعمليات القراءة والكتابة التي تتطلب زمن وصول منخفض.
+    *   كن على علم بالاختلاف الكبير في زمن الوصول بين القراءة والكتابة على SSDs عند تصميم الأعباء.
+    *   تجنب استخدام الأقراص الصلبة الميكانيكية (HDDs) للعمليات التي تتطلب استجابة سريعة.
+*   **تحسين الأمان:** عند الحاجة لتأمين كلمات المرور أو البيانات الحساسة، استخدم خوارزميات مشفرة ببطء مثل bcrypt أو Argon2 بدلًا من خوارزميات التجزئة السريعة.
+*   **اختبار الأداء:** قم بقياس زمن الانتقال الفعلي في أنظمتك الإنتاجية وليس الاعتماد فقط على هذه الأرقام العامة. استخدم أدوات تحليل الأداء لتحديد الاختناقات الحقيقية.
+*   **استكشاف بنى تصميمية حديثة:** ابحث عن معلومات حول تقنيات جديدة مثل CS:APP (Computer Systems: A Programmer's Perspective) وكتب تصميم الأنظمة لفهم أعمق لتفاعلات الأجهزة والبرامج.
