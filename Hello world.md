@@ -1,11 +1,13 @@
-## Hello world
+\# Sample Note
 
-- Is it really working?
-- <br />
+\- Item one
 
-## Yeah it iGi
+\- Item two
 
-\| ID | Name | Category | Value | Status |\
-\|---|---|---|---|---|\
-\| 1 | Apple | Fruit | 120 | Available |\
+\| ID | Name | Category | Value | Status |
+
+\|---|---|---|---|---|
+
+\| 1 | Apple | Fruit | 120 | Available |
+
 \| 2 | Laptop | Electronics | 850 | Sold |
