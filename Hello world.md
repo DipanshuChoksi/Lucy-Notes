@@ -1,8 +1,4 @@
-\# Sample Note\
-\- Item one\
-\- Item two
-
-\| ID | Name | Category | Value | Status |\
-\|---|---|---|---|---|\
-\| 1 | Apple | Fruit | 120 | Available |\
-\| 2 | Laptop | Electronics | 850 | Sold |
+1. Rows have quite a lot of vertical spacing.
+2. There are no vertical column borders.
+3. Header background could have more contrast.
+4. Cell padding could be reduced.
